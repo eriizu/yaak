@@ -126,6 +126,12 @@ pub fn create_window<R: Runtime>(
     }
 
     let win = win_builder.build()?;
+
+    #[cfg(target_os = "linux")]
+    if config.hide_titlebar && !config.use_native_titlebar {
+        crate::linux::enable_client_side_frame(&win)?;
+    }
+
     window_state::track_window(&win, &state_key);
 
     if let Some(tx) = config.close_tx {

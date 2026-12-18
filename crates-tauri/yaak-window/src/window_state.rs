@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Manager, Monitor, Runtime, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, LogicalSize, Manager, Monitor, Runtime, WebviewWindow, WindowEvent};
 
 const WINDOW_STATE_FILE: &str = "window-state.json";
 const SAVE_DEBOUNCE: Duration = Duration::from_millis(1000);
@@ -122,7 +122,7 @@ fn save_window_state<R: Runtime>(window: &WebviewWindow<R>, state_key: &str) -> 
     let scale_factor = window.scale_factor().unwrap_or(1.0);
 
     if !minimized && (!maximized || !state.has_size()) {
-        let size = window.inner_size()?.to_logical::<f64>(scale_factor);
+        let size = content_size(window, scale_factor)?;
         if size.width > 0.0 && size.height > 0.0 {
             state.width = size.width;
             state.height = size.height;
@@ -148,6 +148,29 @@ fn save_window_state<R: Runtime>(window: &WebviewWindow<R>, state_key: &str) -> 
         state.maximized
     );
     Ok(())
+}
+
+/// The size to hand back to `inner_size()` when the window is next created.
+#[cfg(not(target_os = "linux"))]
+fn content_size<R: Runtime>(
+    window: &WebviewWindow<R>,
+    scale_factor: f64,
+) -> tauri::Result<LogicalSize<f64>> {
+    Ok(window.inner_size()?.to_logical(scale_factor))
+}
+
+/// The size to hand back to `inner_size()` when the window is next created.
+///
+/// On Wayland tao's `inner_size()` includes the shadow and titlebar GTK draws, so restoring it
+/// would grow the window on every launch. GTK's own size leaves them out.
+#[cfg(target_os = "linux")]
+fn content_size<R: Runtime>(
+    window: &WebviewWindow<R>,
+    _scale_factor: f64,
+) -> tauri::Result<LogicalSize<f64>> {
+    use gtk::prelude::GtkWindowExt;
+    let (width, height) = window.gtk_window()?.size();
+    Ok(LogicalSize::new(width.into(), height.into()))
 }
 
 fn read_window_state<R: Runtime>(

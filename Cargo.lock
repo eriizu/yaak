@@ -11283,6 +11283,7 @@ dependencies = [
 name = "yaak-window"
 version = "0.1.0"
 dependencies = [
+ "gtk",
  "log",
  "md5",
  "rand 0.10.3",
